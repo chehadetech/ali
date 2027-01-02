@@ -137,6 +137,28 @@
     .panel { break-inside:avoid; } .row { padding:6px 12px; margin-top:4px; }
     * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   }
+
+  .fn-scroll { overflow-x:auto; padding-bottom:4px; }
+  .fn-week { min-width:760px; margin-bottom:14px; }
+  .fn-wk { font-size:12px; color:var(--muted); margin:2px 2px 6px; }
+  .fn-grid { display:grid; grid-template-columns:34px repeat(7,1fr); gap:4px; }
+  .fn-axis, .fn-col { position:relative; height:var(--fh); }
+  .fn-axis span { position:absolute; right:4px; font:10px "Cascadia Mono",Consolas,ui-monospace,monospace; color:var(--muted); transform:translateY(-50%); }
+  .fn-dh { text-align:center; font-size:11.5px; font-weight:600; padding:4px 0; border-radius:8px; background:var(--card); border:1px solid var(--card-border); }
+  .fn-dh small { display:block; font-weight:400; color:var(--muted); font-size:10.5px; }
+  .fn-dh.is-today { border-color:var(--accent-text); color:var(--accent-text); }
+  .fn-col { background:var(--card); border:1px solid var(--card-border); border-radius:8px; overflow:hidden;
+    background-image:repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hp) - 1px), var(--card-border) calc(var(--hp) - 1px), var(--card-border) var(--hp)); }
+  .fn-col.is-today { border-color:var(--accent-text); }
+  .fn-b { position:absolute; left:2px; right:2px; border-radius:6px; padding:2px 5px; font-size:10.5px; line-height:1.2; overflow:hidden; border-left:3px solid currentColor; }
+  .fn-b b { display:block; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fn-b i { font-style:normal; opacity:.8; font-size:9.5px; font-family:"Cascadia Mono",Consolas,ui-monospace,monospace; }
+  .fn-study { color:var(--work-fg); background:var(--work-bg); } .fn-class { color:var(--ok-fg); background:var(--ok-bg); }
+  .fn-gym { color:var(--warn-fg); background:var(--warn-bg); } .fn-zeta { color:var(--accent-text); background:var(--card-hover); outline:1px solid var(--accent-text); outline-offset:-1px; }
+  .fn-off { color:var(--off-fg); background:var(--off-bg); } .fn-travel { color:var(--off-fg); background:var(--off-bg); }
+  .fn-legend { display:flex; flex-wrap:wrap; gap:8px; margin:0 2px 8px; font-size:11px; }
+  .fn-legend span { padding:2px 9px; border-radius:10px; }
+  .fn-now { position:absolute; left:0; right:0; height:2px; background:var(--accent-text); z-index:2; }
 </style>
 <script>
   (function () { var t; try { t = localStorage.getItem('study-theme'); } catch (e) {}
@@ -166,6 +188,12 @@
   <section class="panel">
     <header><span class="label">Exams &amp; deadlines</span><span class="tag">All four subjects</span></header>
     <div id="exams"></div>
+  </section>
+
+  <section class="panel" id="fortnight">
+    <header><span class="label">Next 2 weeks · timetable</span><span class="tag" id="fntag"></span></header>
+    <div class="fn-legend"><span class="fn-class">Class</span><span class="fn-study">Study</span><span class="fn-zeta">Project Zeta</span><span class="fn-gym">Gym / skating</span><span class="fn-off">Away / off</span></div>
+    <div class="fn-scroll" id="fnbody"></div>
   </section>
 
   <div id="weekly">
@@ -255,6 +283,51 @@
       '<span class="when">' + (e === '24:00' ? s + ' onward' : s + ' – ' + e) + '</span>' +
       '<span class="what"><span class="title">' + title + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</span>' + pillHtml(pill) + '</' + t + '>';
   }
+
+  // ---------- Next 2 weeks timetable (built from the weekly plan and its one-day overrides) ----------
+  function buildFortnight(D) {
+    var host = document.getElementById('fnbody'); if (!host) return;
+    var today = spain({ year: 'numeric', month: '2-digit', day: '2-digit' }, 'en-CA');
+    var H0 = 7, H1 = 24, HP = 34, FH = (H1 - H0) * HP;
+    function mins(t) { return +t.slice(0, 2) * 60 + +t.slice(3, 5); }
+    function short(r) {
+      var t = r[3];
+      if (t.indexOf('Project Zeta') === 0) return 'Project Zeta';
+      if (r[0] === 'gym') return /skat/i.test(t) ? 'Skating' : 'Gym';
+      var n = t.split(' (')[0].replace('International Business', 'Business').replace('Programming Foundation', 'Programming').replace('English Composition', 'English');
+      return r[0] === 'class' ? n + ' class' : n;
+    }
+    function rowsFor(ds) {
+      var dow = (new Date(ds + 'T12:00:00Z').getUTCDay() + 6) % 7, day = D.weekly.days[dow];
+      var o = (day.overrides || []).filter(function (x) { return x.date === ds; })[0];
+      return o ? o.rows : day.rows;
+    }
+    function col(ds) {
+      var aw = (D.away || []).filter(function (a) { return ds >= a.from && ds <= a.to; })[0], h = '';
+      if (aw) return '<div class="fn-b fn-off" style="top:' + 8 + 'px;height:' + (FH - 16) + 'px"><b>Away</b><i>' + aw.title + '</i></div>';
+      rowsFor(ds).forEach(function (r) {
+        if (r[0] === 'free') { if (r[4] && r[1] === '00:00') h += ''; return; }
+        var s = Math.max(mins(r[1]), H0 * 60), e = Math.min(mins(r[2]), H1 * 60); if (e <= s) return;
+        var top = (s - H0 * 60) / 60 * HP, ht = (e - s) / 60 * HP, cls = r[3].indexOf('Project Zeta') === 0 ? 'zeta' : r[0];
+        var lbl = short(r), tip = r[3] + ' · ' + r[1] + ' – ' + r[2];
+        h += '<div class="fn-b fn-' + cls + '" style="top:' + top + 'px;height:' + (ht - 2) + 'px" title="' + tip.replace(/"/g, '') + '"><b>' + lbl + '</b>' + (ht >= 30 ? '<i>' + r[1] + '–' + r[2] + '</i>' : '') + '</div>';
+      });
+      return h;
+    }
+    var start = today < D.range.start ? D.range.start : today, days = [];
+    for (var i = 0; i < 14; i++) { var d = new Date(start + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i); days.push(d.toISOString().slice(0, 10)); }
+    var out = '';
+    [days.slice(0, 7), days.slice(7)].forEach(function (wk, wi) {
+      var axis = ''; for (var hh = H0; hh <= H1; hh += 2) axis += '<span style="top:' + (hh - H0) * HP + 'px">' + (hh < 10 ? '0' : '') + hh + ':00</span>';
+      out += '<div class="fn-week"><div class="fn-wk">Week ' + (wi + 1) + ' · ' + fmtDay(wk[0]) + ' – ' + fmtDay(wk[6]) + '</div><div class="fn-grid" style="--fh:' + FH + 'px;--hp:' + HP + 'px"><div></div>';
+      wk.forEach(function (ds) { out += '<div class="fn-dh' + (ds === today ? ' is-today' : '') + '">' + fmtDay(ds).split(' ')[0] + '<small>' + fmtDay(ds).split(' ').slice(1).join(' ') + '</small></div>'; });
+      out += '<div class="fn-axis">' + axis + '</div>';
+      wk.forEach(function (ds) { out += '<div class="fn-col' + (ds === today ? ' is-today' : '') + '">' + col(ds) + '</div>'; });
+      out += '</div></div>';
+    });
+    host.innerHTML = out;
+    document.getElementById('fntag').textContent = fmtDay(days[0]) + ' – ' + fmtDay(days[13]) + ' · two subjects a day · Project Zeta 2 h · university restarts Mon 11 Jan';
+  }
   function render(D) {
     var m = D.meta || {}; A = D.away || [];
     if (m.subtitle) document.getElementById('subtitle').textContent = m.subtitle;
@@ -289,6 +362,7 @@
       var when = c[6] || fmtDay(day) + '<br>' + c[0].slice(11) + ' – ' + c[1].slice(11);
       return '<div class="row k-' + k + '" data-start="' + c[0] + '" data-end="' + c[1] + '"><span class="nobox"></span><span class="when">' + when + '</span><span class="what"><span class="title">' + c[2] + '</span><span class="sub">' + c[3] + '</span></span>' + pillHtml(pill) + '</div>';
     }).join('');
+    buildFortnight(D);
     var u = m.updatedAt ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(m.updatedAt)).replace(',', '') : '';
     document.getElementById('updated').textContent = (m.checkNote || '') + (u ? ' Last update: ' + u + ' · Spain.' : '');
   }
