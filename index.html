@@ -191,7 +191,7 @@
   </section>
 
   <section class="panel" id="fortnight">
-    <header><span class="label">Next 2 weeks · timetable</span><span class="tag" id="fntag"></span></header>
+    <header><span class="label">Next 7 days · timetable</span><span class="tag" id="fntag"></span></header>
     <div class="fn-legend"><span class="fn-class">Class</span><span class="fn-study">Study</span><span class="fn-zeta">Project Zeta</span><span class="fn-gym">Gym / skating</span><span class="fn-off">Away / off</span></div>
     <div class="fn-scroll" id="fnbody"></div>
   </section>
@@ -315,18 +315,18 @@
       return h;
     }
     var start = today < D.range.start ? D.range.start : today, days = [];
-    for (var i = 0; i < 14; i++) { var d = new Date(start + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i); days.push(d.toISOString().slice(0, 10)); }
+    for (var i = 0; i < 7; i++) { var d = new Date(start + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i); days.push(d.toISOString().slice(0, 10)); }
     var out = '';
-    [days.slice(0, 7), days.slice(7)].forEach(function (wk, wi) {
+    [days.slice(0, 7)].forEach(function (wk, wi) {
       var axis = ''; for (var hh = H0; hh <= H1; hh += 2) axis += '<span style="top:' + (hh - H0) * HP + 'px">' + (hh < 10 ? '0' : '') + hh + ':00</span>';
-      out += '<div class="fn-week"><div class="fn-wk">Week ' + (wi + 1) + ' · ' + fmtDay(wk[0]) + ' – ' + fmtDay(wk[6]) + '</div><div class="fn-grid" style="--fh:' + FH + 'px;--hp:' + HP + 'px"><div></div>';
+      out += '<div class="fn-week"><div class="fn-wk">' + fmtDay(wk[0]) + ' – ' + fmtDay(wk[6]) + '</div><div class="fn-grid" style="--fh:' + FH + 'px;--hp:' + HP + 'px"><div></div>';
       wk.forEach(function (ds) { out += '<div class="fn-dh' + (ds === today ? ' is-today' : '') + '">' + fmtDay(ds).split(' ')[0] + '<small>' + fmtDay(ds).split(' ').slice(1).join(' ') + '</small></div>'; });
       out += '<div class="fn-axis">' + axis + '</div>';
       wk.forEach(function (ds) { out += '<div class="fn-col' + (ds === today ? ' is-today' : '') + '">' + col(ds) + '</div>'; });
       out += '</div></div>';
     });
     host.innerHTML = out;
-    document.getElementById('fntag').textContent = fmtDay(days[0]) + ' – ' + fmtDay(days[13]) + ' · two subjects a day · Project Zeta 2 h · university restarts Mon 11 Jan';
+    document.getElementById('fntag').textContent = fmtDay(days[0]) + ' – ' + fmtDay(days[6]) + ' · two subjects a day · Project Zeta 2 h · university restarts Mon 11 Jan';
   }
   function render(D) {
     var m = D.meta || {}; A = D.away || [];
